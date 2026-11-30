@@ -742,6 +742,13 @@ Details in §7.5–7.6.
     old rides yet (the bicycle screen lists the last 5); `app/schemas/.../WorkoutDatabase/1.json` appears on the first build: commit it.
   - **Built 2026-11-24, not yet compiled or tried on the phone.** **Done when:** a real ride gives a plausible distance (compare with a
     map app), the screen stayed on, the session shows Bicycle then Walking, and the row is in `workouts.db`.
+- [ ] **P5.14 [AI]** **Export an ECG strip as a picture** (owner, 2026-11-30). Main screen button "Export ECG picture" -> `ExportStripScreen`:
+  pick a local day and "from" / "to" times (minute precision, at most 5 minutes, checked by `checkStripRange` in `dsp/event/EcgStrip.kt`),
+  Create, preview, Share (Android share sheet, PNG through the existing FileProvider `exports/`). The ECG is cut from the raw files
+  (`loadRawWindow`, centre of the range), so a range inside a hole of the recording or without raw files says "No ECG". `StripImage.kt`
+  draws ECG paper (25 mm/s, 10 mm/mV, 4 px/mm), rows of 30 s (a 5-minute strip = 10 rows, 3000 px wide), baseline = row median; no beat
+  marks yet. **Built 2026-11-30, not compiled (the cloud container could not download Gradle dependencies) and not tried on the phone;
+  `EcgStripTest` not run either.** **Done when:** a 5-minute range of a real recording gives a readable picture that can be shared.
 - [ ] **P5.9 [YOU]** 1–2 weeks of daily use; keep a short note of anything wrong or annoying.
 
 ### Phase 6 — Hardening (ongoing)
