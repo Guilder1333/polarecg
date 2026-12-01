@@ -89,8 +89,6 @@ fun ConnectionTestPanel(app: PolarApp, deviceId: String?) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        // Manual Drive sync (plan Phase 8); it took the place of the "Export last session" button.
-        com.punkunpun.polarecg.sync.SyncPanel(app)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The service owns connect/disconnect now, so it keeps running with the screen off.
             if (!running) {
