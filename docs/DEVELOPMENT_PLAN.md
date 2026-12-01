@@ -967,8 +967,11 @@ labels. The PC is out of scope (ADB, as today). Design decisions:
   `createdAtUtcMs`, device id). The current label of a beat is the newest row. If the two phones gave a beat **different**
   labels, the merge adds one "undone" row (`""`): the beat is unmarked and the owner labels it again. The sync result says
   how many beats were unmarked. Needs both phones' clocks to be roughly right.
+- **Manual only (owner, 2026-12-01).** Nothing syncs by itself: no periodic or background job. A **Sync** button runs one sync while
+  the app is open, and shows progress and the result (copied / skipped / unmarked / mismatched). It takes the place of the "Export last
+  session" button on the connection panel.
 - **Google side.** Sign-in with the owner's Google account, Drive REST API, scope `drive.file` (the app sees only files it
-  created). Both phones must be signed with the **same key** (same OAuth client). Uploads run in `WorkManager`.
+  created). Both phones must be signed with the **same key** (same OAuth client). Uploads run from the button, in a coroutine that survives rotation (and keeps the screen on while syncing); an interrupted sync is simply repeated.
 - **Privacy.** This reverses "no cloud": it is opt-in, the owner's own account, and the live database is never uploaded.
 
 - [ ] **P8.1 [OWNER+AI]** Google Cloud project + OAuth client (Android, package + signing key SHA-1 of both phones); one signing
@@ -980,12 +983,18 @@ labels. The PC is out of scope (ADB, as today). Design decisions:
   *Built 2026-12-01:* `dsp/sync/SyncPlan.kt` (`planSync`), tests in `SyncPlanTest`. A file on both sides with different sizes is reported
   as a mismatch, never copied; the Drive client (P8.3) must make copies all-or-nothing (temp name, then rename). A downloaded open
   session has hourly files but no `session.json` until the owner stops it: check that the recorder's resume logic ignores such folders.
-- [ ] **P8.3 [AI]** Drive client in `:app` (auth, list, resumable upload, download) + `WorkManager` job + **Sync** button with a
+- [ ] **P8.3 [AI]** Drive client in `:app` (auth, list, resumable upload, download) + **Sync** button (replaces "Export last session") with a
   status line (counts, errors). *Done when:* a night's recording appears on the second phone after pressing Sync on the first and
   then on the second.
-- [ ] **P8.4 [AI]** Label log: device id, `createdAtUtcMs` ordering, export/import and the merge with conflict-to-unmark in
-  `:core-dsp` (needs a `label` migration if the table lacks a device column). *Done when:* unit tests for two phones labelling the
-  same beat the same / differently, repeated sync (idempotent), and undone rows.
+- [x] **P8.4 [AI]** Label merge in `:core-dsp` (`dsp/sync/LabelMerge.kt`, `mergeLabels`, tests in `LabelMergeTest`). *Built 2026-12-01.* Rows travel as
+  `SyncLabel(deviceId, beatUtcMs, label, note, createdAtUtcMs, knownMs)`; `knownMs` = newest `createdAtUtcMs` of the other phone's rows the
+  writer had imported when it wrote the row. A later change that knew the other label wins; two labels that did not know each other and
+  differ unmark the beat. The merge never edits old rows: it appends the other phone's new rows plus, where needed, a "sync" resolution
+  row, so the app's "last row (highest id) is current" rule keeps working. Repeating a sync adds nothing.
+- [ ] **P8.4b [AI]** App side of the label merge: Room migration 4 -> 5 (`label` gets `deviceId` and `knownMs`; existing rows get this phone's id and 0),
+  a stored device id and the "imported up to" watermark (written into `knownMs` of every new label row), label log export/import as a
+  file on Drive (one file per phone, rows only appended), the sync message "N beats had conflicting labels and were unmarked".
+  *Done when:* two phones label the same beat, sync, and both show the same current label (unmarked if they conflicted).
 - [ ] **P8.5 [AI]** Rebuild beats and summaries from downloaded raw files on the phone (the `:core-dsp` pipeline over the files).
   *Done when:* the second phone shows the same beat counts for a downloaded night as the first.
 
