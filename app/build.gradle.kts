@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.polar.ble.sdk)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.play.services.auth) // Google sign-in / authorization for the Drive sync (plan Phase 8)
     ksp(libs.androidx.room.compiler)
     implementation(project(":core-dsp"))
     testImplementation(libs.junit)

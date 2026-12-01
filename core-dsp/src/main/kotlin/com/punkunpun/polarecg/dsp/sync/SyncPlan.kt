@@ -9,6 +9,8 @@ package com.punkunpun.polarecg.dsp.sync
  *    still being written (`ecg.bin`, `acc.bin`, `hr.bin`, `session.json`, `timemap.csv`, `connection.log`, ...) are skipped; the
  *    timestamped hourly files (`ecg_20261012T221530Z.bin`) are finished and are copied. Once the session has ended every file
  *    in it is final.
+ *  - Downloads only come from sessions that have ENDED on the other side. A half-copied open session on this phone would look
+ *    abandoned to the recorder (it writes a "recovered" session.json into a folder without one), which later clashes with the real one.
  *  - A file that is already on the other side is skipped. If the two copies differ in size nothing is copied either: the sync
  *    never overwrites, it only reports a [SyncMismatch] (the Drive client must make uploads/downloads all-or-nothing, so a
  *    half-copied file never shows up under its final name).
@@ -65,7 +67,7 @@ fun planSync(local: Map<String, SyncSession>, remote: Map<String, SyncSession>):
             } else if (myBytes != null) {
                 if (isFinished(file, mine!!.ended)) uploads += SyncItem(name, file, myBytes) else skippedLive++
             } else if (theirBytes != null) {
-                if (isFinished(file, theirs!!.ended)) downloads += SyncItem(name, file, theirBytes) else skippedLive++
+                if (theirs!!.ended) downloads += SyncItem(name, file, theirBytes) else skippedLive++
             }
         }
     }

@@ -48,11 +48,11 @@ class SyncPlanTest {
     }
 
     @Test
-    fun liveFilesOfARemoteOpenSessionAreNotDownloaded() {
+    fun nothingOfARemoteOpenSessionIsDownloaded() {
         val remote = mapOf(s1 to session(false, hour1 to 100, "ecg.bin" to 5, "session.json" to 1))
         val plan = planSync(emptyMap(), remote)
-        assertEquals(listOf("$s1/$hour1"), names(plan.downloads))
-        assertEquals(2, plan.skippedLive)
+        assertTrue(plan.downloads.isEmpty())
+        assertEquals(3, plan.skippedLive)
     }
 
     @Test

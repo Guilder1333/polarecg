@@ -89,20 +89,8 @@ fun ConnectionTestPanel(app: PolarApp, deviceId: String?) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        val scope = rememberCoroutineScope()
-        OutlinedButton(onClick = {
-            scope.launch {
-                // Zipping can take a moment for a night of data, so do it off the UI thread.
-                val zip = withContext(Dispatchers.IO) {
-                    latestSession(app.sessionsDir)?.let { zipSession(context, it, app.database) }
-                }
-                if (zip == null) {
-                    Toast.makeText(context, R.string.raw_export_none, Toast.LENGTH_SHORT).show()
-                } else {
-                    shareZip(context, zip)
-                }
-            }
-        }) { Text(stringResource(R.string.raw_export)) }
+        // Manual Drive sync (plan Phase 8); it took the place of the "Export last session" button.
+        com.punkunpun.polarecg.sync.SyncPanel(app)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The service owns connect/disconnect now, so it keeps running with the screen off.
             if (!running) {
