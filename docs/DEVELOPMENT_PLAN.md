@@ -951,6 +951,44 @@ with the model.
   less reliable; default: no); V burden stays "between v - vDoubt and v"; a "confident only" count of V events for the
   summary/alerts (P5.6).
 
+### Phase 8 — Google Drive sync between the owner's phones (not started)
+
+Decided with the owner 2026-12-01. Goal: a **Sync** button that makes a second Android phone show the same recordings and
+labels. The PC is out of scope (ADB, as today). Design decisions:
+
+- **One writer at a time.** The two phones never record at the same time, so there is one `sessions/` tree on Drive and no
+  per-device layout. Session folders are named by their start time, so raw files cannot clash.
+- **Only finished files move.** Sync skips the live files of an open session (`ecg.bin`, `acc.bin`, `hr.bin`, `session.json`
+  without `endUtc`, ...). Finished timestamped files are immutable: copy a file if the other side lacks it, skip it if it is
+  there (a size check catches an interrupted upload). Sync never overwrites or deletes anything.
+- **The Room database file is never synced.** Beats and summaries are derived: the receiving phone rebuilds them from the raw files
+  with `:core-dsp`. Labels are the one thing that cannot be rebuilt, so they travel as an **append-only log**.
+- **Label merge.** Each phone uploads its own new label rows and inserts the other's (a row is identified by `beatUtcMs`,
+  `createdAtUtcMs`, device id). The current label of a beat is the newest row. If the two phones gave a beat **different**
+  labels, the merge adds one "undone" row (`""`): the beat is unmarked and the owner labels it again. The sync result says
+  how many beats were unmarked. Needs both phones' clocks to be roughly right.
+- **Google side.** Sign-in with the owner's Google account, Drive REST API, scope `drive.file` (the app sees only files it
+  created). Both phones must be signed with the **same key** (same OAuth client). Uploads run in `WorkManager`.
+- **Privacy.** This reverses "no cloud": it is opt-in, the owner's own account, and the live database is never uploaded.
+
+- [ ] **P8.1 [OWNER+AI]** Google Cloud project + OAuth client (Android, package + signing key SHA-1 of both phones); one signing
+  key for both phones. Update `CLAUDE.md` ("no cloud") and §8 privacy. *Done when:* a test app call lists the app's Drive folder
+  on both phones.
+- [x] **P8.2 [AI]** Sync plan in `:core-dsp` (pure Kotlin): given the local and the Drive listing (name, size, finished or not),
+  decide what to upload/download; skips live files, never overwrites. *Done when:* unit tests cover open session, finished
+  session, partial upload, file on both sides.
+  *Built 2026-12-01:* `dsp/sync/SyncPlan.kt` (`planSync`), tests in `SyncPlanTest`. A file on both sides with different sizes is reported
+  as a mismatch, never copied; the Drive client (P8.3) must make copies all-or-nothing (temp name, then rename). A downloaded open
+  session has hourly files but no `session.json` until the owner stops it: check that the recorder's resume logic ignores such folders.
+- [ ] **P8.3 [AI]** Drive client in `:app` (auth, list, resumable upload, download) + `WorkManager` job + **Sync** button with a
+  status line (counts, errors). *Done when:* a night's recording appears on the second phone after pressing Sync on the first and
+  then on the second.
+- [ ] **P8.4 [AI]** Label log: device id, `createdAtUtcMs` ordering, export/import and the merge with conflict-to-unmark in
+  `:core-dsp` (needs a `label` migration if the table lacks a device column). *Done when:* unit tests for two phones labelling the
+  same beat the same / differently, repeated sync (idempotent), and undone rows.
+- [ ] **P8.5 [AI]** Rebuild beats and summaries from downloaded raw files on the phone (the `:core-dsp` pipeline over the files).
+  *Done when:* the second phone shows the same beat counts for a downloaded night as the first.
+
 ---
 
 ## 7. Algorithms in detail
@@ -1098,7 +1136,7 @@ migrations and must be part of the backup (P6.3).
 
 Clips: `files/clips/<eventId>.bin` (20 s × 130 Hz ≈ 10 KB each, plus the beats; format in `docs/RAW_FORMAT.md`).
 
-**Privacy:** data stays in app-private storage. Exports only on explicit user action. Consider
+**Privacy:** data stays in app-private storage. Exports only on explicit user action; the optional Drive sync (Phase 8) uploads only to the owner's own account, never the live database. Consider
 disabling Android auto-backup to the cloud for the DB (`backup_rules.xml`) since it's health data.
 
 ---

@@ -1,7 +1,8 @@
 # PolarECG
 
 Android app (Kotlin, Jetpack Compose) for real-time on-device ECG monitoring with a Polar H10:
-premature beat (PVC/PAC) detection and HRV. Everything runs on the phone; no cloud.
+premature beat (PVC/PAC) detection and HRV. Everything runs on the phone; no cloud, except the planned opt-in Drive sync
+between the owner's own phones (plan Phase 8: only finished files and the label log, never the live database).
 
 - **The plan and task list live in `docs/DEVELOPMENT_PLAN.md`.** Read it before starting work.
   Tasks have IDs (e.g. `P1.4`) and "Done when" criteria. Mark finished tasks with `- [x]`.
