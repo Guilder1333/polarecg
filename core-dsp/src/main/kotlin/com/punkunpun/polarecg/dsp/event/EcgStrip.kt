@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter
 const val MAX_STRIP_MS = 5 * 60_000L
 
 /** One row of the picture holds this much time (at 25 mm/s that is 75 cm of "paper", about the width of a phone's long edge in 4 px/mm). */
-const val STRIP_ROW_MS = 30_000L
+const val STRIP_ROW_MS = 15_000L
 
 /** The result of checking a requested time range. */
 enum class StripRange { OK, END_NOT_AFTER_START, TOO_LONG }
@@ -30,5 +30,9 @@ fun stripRowCount(lengthMs: Long): Int = maxOf(1L, (lengthMs + STRIP_ROW_MS - 1)
 
 private val NAME_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
 
-/** File name of a strip that starts at [fromUtcMs]: `ecg_strip_20261130T081500Z.png` (UTC, like the raw files). */
-fun stripFileName(fromUtcMs: Long): String = "ecg_strip_${NAME_STAMP.format(Instant.ofEpochMilli(fromUtcMs))}.png"
+/**
+ * File name of a strip that starts at [fromUtcMs] and is [lengthMs] long: `ecg_strip_20261130T081500Z_60s.png` (start in UTC,
+ * like the raw files; length in whole seconds).
+ */
+fun stripFileName(fromUtcMs: Long, lengthMs: Long): String =
+    "ecg_strip_${NAME_STAMP.format(Instant.ofEpochMilli(fromUtcMs))}_${lengthMs / 1000}s.png"

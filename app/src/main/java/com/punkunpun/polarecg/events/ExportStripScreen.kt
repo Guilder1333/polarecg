@@ -44,7 +44,9 @@ import com.punkunpun.polarecg.R
 import com.punkunpun.polarecg.dsp.event.StripRange
 import com.punkunpun.polarecg.dsp.event.checkStripRange
 import com.punkunpun.polarecg.dsp.event.stripFileName
+import com.punkunpun.polarecg.dsp.annotations.OwnerLabel
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -129,8 +131,9 @@ fun ExportStripScreen(app: PolarApp, onBack: () -> Unit, modifier: Modifier = Mo
                         val half = (toMs - fromMs) / 2
                         val window = runCatching { loadRawWindow(app.sessionsDir, fromMs + half, half) }.getOrNull()
                         if (window == null) StripResult.NoEcg else {
-                            val bitmap = renderStrip(window.ecg, fromMs, toMs, zone)
-                            StripResult.Done(bitmap, saveStrip(context, bitmap, fromMs))
+                            val marks = runCatching { loadMarks(app, fromMs, toMs) }.getOrDefault(emptyList())
+                            val bitmap = renderStrip(window.ecg, fromMs, toMs, zone, marks)
+                            StripResult.Done(bitmap, saveStrip(context, bitmap, fromMs, toMs - fromMs))
                         }
                     }
                 }
@@ -187,11 +190,28 @@ fun ExportStripScreen(app: PolarApp, onBack: () -> Unit, modifier: Modifier = Mo
     }
 }
 
+/**
+ * The beats to mark on the picture: S (also suppressed, SS) and V, as the summary counts them: the owner's current label wins over the
+ * detector's class; a V the detector marked questionable (`vDoubt`) is left out unless the owner confirmed it. Blocking: off the UI thread.
+ */
+private fun loadMarks(app: PolarApp, fromMs: Long, toMs: Long): List<StripMark> {
+    val labels = runBlocking { app.database.labelDao().currentBetween(fromMs, toMs) }.associate { it.beatUtcMs to it.label }
+    return app.database.beatDao().beatsBetween(fromMs, toMs).mapNotNull { b ->
+        val owner = labels[b.utcMs]?.takeIf { it in OwnerLabel.CLASSES } // "?" and undone ("") leave the detector's class
+        val cls = owner ?: b.cls
+        when {
+            cls == OwnerLabel.PREMATURE || cls == OwnerLabel.SUPPRESSED -> StripMark(b.utcMs, "S")
+            cls == OwnerLabel.VENTRICULAR && (owner != null || !b.vDoubt) -> StripMark(b.utcMs, "V")
+            else -> null
+        }
+    }
+}
+
 /** Writes the picture into the cache folder the file provider shares (`exports/`), replacing the earlier strip picture. */
-private fun saveStrip(context: Context, bitmap: Bitmap, fromMs: Long): File {
+private fun saveStrip(context: Context, bitmap: Bitmap, fromMs: Long, lengthMs: Long): File {
     val dir = File(context.cacheDir, "exports").apply { mkdirs() }
     dir.listFiles { f -> f.name.startsWith("ecg_strip_") }?.forEach { it.delete() }
-    val file = File(dir, stripFileName(fromMs))
+    val file = File(dir, stripFileName(fromMs, lengthMs))
     file.outputStream().buffered().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     return file
 }
