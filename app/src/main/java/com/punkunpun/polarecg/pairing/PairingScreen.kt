@@ -30,6 +30,7 @@ fun PairingScreen(
     onOpenSummary: () -> Unit,
     onOpenEvents: () -> Unit,
     onOpenBrowse: () -> Unit,
+    onOpenExportStrip: () -> Unit,
     onOpenReplay: () -> Unit,
     onOpenBike: () -> Unit,
     annotationPanel: @Composable () -> Unit,
@@ -67,6 +68,9 @@ fun PairingScreen(
             }
             OutlinedButton(onClick = onOpenBrowse) {
                 Text(stringResource(R.string.br_open))
+            }
+            OutlinedButton(onClick = onOpenExportStrip) {
+                Text(stringResource(R.string.strip_open))
             }
             OutlinedButton(onClick = onOpenDiagnostics) {
                 Text(stringResource(R.string.diag_open))

@@ -31,6 +31,7 @@ import com.punkunpun.polarecg.diagnostics.DiagnosticsScreen
 import com.punkunpun.polarecg.events.BrowseRoute
 import com.punkunpun.polarecg.pairing.ConnectionRoute
 import com.punkunpun.polarecg.events.EventsRoute
+import com.punkunpun.polarecg.events.ExportStripScreen
 import com.punkunpun.polarecg.live.LiveScreen
 import com.punkunpun.polarecg.replay.ReplayScreen
 import com.punkunpun.polarecg.pairing.PairingRoute
@@ -123,6 +124,7 @@ class MainActivity : ComponentActivity() {
                 var showBrowse by rememberSaveable { mutableStateOf(false) }
                 var showConnection by rememberSaveable { mutableStateOf(false) }
                 var showBike by rememberSaveable { mutableStateOf(false) }
+                var showExportStrip by rememberSaveable { mutableStateOf(false) }
                 // While a bicycle ride runs the phone must not turn the screen off, whichever screen is open.
                 val rideActive by (application as PolarApp).workouts.state.collectAsState()
                 DisposableEffect(rideActive.active) {
@@ -140,7 +142,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(deepLinkBeatMs) {
                     if (deepLinkBeatMs != 0L) {
                         showLive = false; showReplay = false; showSummary = false; showEvents = false
-                        showConnection = false; showDiagnostics = false; showBike = false; annotateKind = null
+                        showConnection = false; showDiagnostics = false; showBike = false; showExportStrip = false; annotateKind = null
                         showBrowse = true
                     }
                 }
@@ -180,6 +182,12 @@ class MainActivity : ComponentActivity() {
                         BikeScreen(
                             app = application as PolarApp,
                             onBack = { showBike = false },
+                            modifier = Modifier.padding(innerPadding),
+                        )
+                    } else if (showPairing && showExportStrip) {
+                        ExportStripScreen(
+                            app = application as PolarApp,
+                            onBack = { showExportStrip = false },
                             modifier = Modifier.padding(innerPadding),
                         )
                     } else if (showPairing && showEvents) {
@@ -230,6 +238,7 @@ class MainActivity : ComponentActivity() {
                             onOpenSummary = { showSummary = true },
                             onOpenEvents = { showEvents = true },
                             onOpenBrowse = { showBrowse = true },
+                            onOpenExportStrip = { showExportStrip = true },
                             onOpenReplay = { showReplay = true },
                             onOpenBike = { showBike = true },
                             onAnnotate = onAnnotate,
