@@ -90,12 +90,17 @@ class LabelHistoryTest {
         assertEquals(listOf(LabelRecord(3, "N", ACCEPTED_NOTE, 9)), rows)
     }
 
-    @Test fun anUnchangedOrEmptyMarkWritesNothingAndIsNotConfirmed() {
-        val beats = listOf(beat(1, "N"), beat(2, "N"), beat(3, "N"))
-        val current = currentLabelRows(listOf(row(1, "S")))
-        // 1: staged S is the label it already has; 2: undo of a beat without label; 3: an invalid label
-        val rows = labelsToSave(beats, current, staged = mapOf(1L to "S", 2L to "", 3L to "Z"), nowMs = 9)
+    @Test fun anEmptyOrInvalidMarkWritesNothingAndIsNotConfirmed() {
+        val beats = listOf(beat(2, "N"), beat(3, "N"))
+        // 2: undo of a beat without label; 3: an invalid label
+        val rows = labelsToSave(beats, emptyMap(), staged = mapOf(2L to "", 3L to "Z"), nowMs = 9)
         assertEquals(emptyList(), rows)
+    }
+
+    @Test fun aTappedMarkEqualToTheCurrentLabelIsSavedAgain() {
+        // the review tool counts only new rows: re-choosing the old label must leave a row
+        val current = currentLabelRows(listOf(row(1, "X")))
+        assertEquals(listOf(LabelRecord(1, "X", "", 9)), labelsToSave(listOf(beat(1, "N")), current, mapOf(1L to "X"), 9))
     }
 
     @Test fun aStagedUndoOfARealLabelIsSaved() {
