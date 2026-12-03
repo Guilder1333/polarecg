@@ -502,7 +502,7 @@ def cmd_next(args) -> int:
     print(describe(checks[int(q["utcMs"])], offset))
     if int(q["utcMs"]) in older:
         print(f"\n  note: this beat has an older label ({older[int(q['utcMs'])]}, from before the review), which does not count.\n"
-              f"  Tap your label again (even if it is the same) and press Accept; needs the app build of 2026-12-03 or later.")
+              f"  Accept saves it again as your decision (or tap another label); needs the app build of 2026-12-03 12:30 or later.")
     near = nearest_decision(int(q["utcMs"]), decided)
     if near:
         print(f"\n  note: you marked a beat {near[0] / 1000:+.2f} s from this one ({near[1]}), not this beat itself.\n"

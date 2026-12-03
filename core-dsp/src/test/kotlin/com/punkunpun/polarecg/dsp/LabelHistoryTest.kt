@@ -103,6 +103,13 @@ class LabelHistoryTest {
         assertEquals(listOf(LabelRecord(1, "X", "", 9)), labelsToSave(listOf(beat(1, "N")), current, mapOf(1L to "X"), 9))
     }
 
+    @Test fun theOpenedBeatKeepsItsLabelWithANewRowOthersAreLeftAlone() {
+        // Accept without a tap: the opened beat (2) re-confirms its older label; neighbour 1 with a label gets nothing
+        val current = currentLabelRows(listOf(row(1, "S"), row(2, "V")))
+        val rows = labelsToSave(listOf(beat(1, "N"), beat(2, "N")), current, emptyMap(), 9, opened = 2)
+        assertEquals(listOf(LabelRecord(2, "V", ACCEPTED_NOTE, 9)), rows)
+    }
+
     @Test fun aStagedUndoOfARealLabelIsSaved() {
         val current = currentLabelRows(listOf(row(1, "S")))
         assertEquals(listOf(LabelRecord(1, "", "", 9)), labelsToSave(listOf(beat(1, "N")), current, mapOf(1L to ""), 9))

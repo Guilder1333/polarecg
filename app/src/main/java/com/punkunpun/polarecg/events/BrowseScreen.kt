@@ -275,7 +275,7 @@ fun BrowseWindowScreen(
                             // holds other beats the owner never judged
                             val i = c.beats.indexOfFirst { it.utcMs == beatUtcMs }
                             val looked = c.beats.slice(maxOf(0, i - 1)..minOf(c.beats.lastIndex, i + 1)).map { it.utcMs }.toSet()
-                            val rows = labelsToSave(c.beats, current, staged, System.currentTimeMillis(), confirm = if (i >= 0) looked else null)
+                            val rows = labelsToSave(c.beats, current, staged, System.currentTimeMillis(), confirm = if (i >= 0) looked else null, opened = beatUtcMs)
                             dao.insertAll(rows.map { LabelEntity(beatUtcMs = it.beatUtcMs, label = it.label, note = it.note, createdAtUtcMs = it.createdAtUtcMs) })
                         }
                         val next = nextMs
