@@ -40,9 +40,15 @@ internal fun remoteListing(remote: Map<String, RemoteSession>): Map<String, Sync
  * overwrites or deletes anything. A download goes to `<name>.tmp` and is renamed when complete and of the right size, so an
  * interrupted sync leaves no half file; repeating the sync continues where it stopped. `session.json` is downloaded first, so
  * that a half-downloaded session already looks "stopped" to the recorder (see the comment in `SyncPlan.kt`).
+ * [onDownload] is told the session before each of its files is fetched (its beats then need rebuilding).
  * [progress] gets a short text for the screen. Cancelling the coroutine stops between two steps.
  */
-suspend fun runDriveSync(sessionsDir: File, token: String, progress: (String) -> Unit): SyncReport = withContext(Dispatchers.IO) {
+suspend fun runDriveSync(
+    sessionsDir: File,
+    token: String,
+    onDownload: (session: String) -> Unit,
+    progress: (String) -> Unit,
+): SyncReport = withContext(Dispatchers.IO) {
     val drive = DriveClient(token)
     progress("Reading the Drive folder...")
     val root = drive.rootFolder()
@@ -64,6 +70,7 @@ suspend fun runDriveSync(sessionsDir: File, token: String, progress: (String) ->
     for (item in plan.downloads.sortedWith(compareBy({ it.session }, { it.file != "session.json" }, { it.file }))) {
         coroutineContext.ensureActive()
         progress("Downloading ${++done}/$total: ${item.file}")
+        onDownload(item.session)
         val dir = File(sessionsDir, item.session).apply { mkdirs() }
         val temp = File(dir, item.file + ".tmp")
         val target = File(dir, item.file)

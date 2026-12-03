@@ -11,11 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,8 +27,6 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.punkunpun.polarecg.PolarApp
 import com.punkunpun.polarecg.R
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 private const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
@@ -54,15 +52,17 @@ private fun requestDriveToken(context: Context, onToken: (String) -> Unit, onRes
 
 /**
  * The **Sync** button of the connection panel (plan Phase 8): one manual sync with Google Drive per press, with a status line.
- * The screen stays on while it runs (`keepScreenOn`); leaving the app mid-way is safe, the next press continues.
+ * The work runs in [SyncService].
  */
 @Composable
 fun SyncPanel(app: PolarApp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var failed by remember { mutableStateOf(false) }
+    // the sign-in happens here; the sync itself runs in SyncService, whose state we show
+    var signingIn by remember { mutableStateOf(false) }
+    var signInError by remember { mutableStateOf("") }
+    // `collectAsState` redraws this composable whenever the service publishes a new state
+    val service by SyncService.state.collectAsState()
+    val busy = signingIn || service.busy
 
     val view = LocalView.current
     DisposableEffect(busy) {
@@ -70,24 +70,10 @@ fun SyncPanel(app: PolarApp, modifier: Modifier = Modifier) {
         onDispose { view.keepScreenOn = false }
     }
 
-    val finishWithError = { message: String -> busy = false; failed = true; status = message }
+    val finishWithError = { message: String -> signingIn = false; signInError = message }
     val sync = { token: String ->
-        scope.launch {
-            try {
-                val r = runDriveSync(app.sessionsDir, token) { status = it }
-                failed = r.mismatches.isNotEmpty()
-                status = context.getString(R.string.sync_done, r.uploaded, r.downloaded, r.skippedLive) +
-                    (if (r.mismatches.isEmpty()) "" else "\n" + context.getString(R.string.sync_mismatch, r.mismatches.size, r.mismatches.first().file))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed = true
-                status = context.getString(R.string.sync_failed, e.message ?: e.toString())
-            } finally {
-                busy = false
-            }
-        }
-        Unit
+        signingIn = false
+        SyncService.start(context, token)
     }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val token = runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data!!).accessToken }.getOrNull()
@@ -98,9 +84,8 @@ fun SyncPanel(app: PolarApp, modifier: Modifier = Modifier) {
         OutlinedButton(
             enabled = !busy,
             onClick = {
-                busy = true
-                failed = false
-                status = context.getString(R.string.sync_signing_in)
+                signingIn = true
+                signInError = ""
                 requestDriveToken(
                     context,
                     onToken = { sync(it) },
@@ -109,6 +94,12 @@ fun SyncPanel(app: PolarApp, modifier: Modifier = Modifier) {
                 )
             },
         ) { Text(stringResource(R.string.sync_button)) }
+        val status = when {
+            signingIn -> stringResource(R.string.sync_signing_in)
+            signInError.isNotEmpty() -> signInError
+            else -> service.text
+        }
+        val failed = signInError.isNotEmpty() || (!signingIn && service.failed)
         if (status.isNotEmpty()) {
             Text(status, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }

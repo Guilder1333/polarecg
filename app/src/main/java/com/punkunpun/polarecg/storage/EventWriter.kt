@@ -69,7 +69,8 @@ class EventWriter(private val dao: EventDao, private val clipsDir: File) {
         }
     }
 
-    private suspend fun save(e: RecordedEvent) {
+    /** Writes one event and its clip. Also used on its own by the rebuild of downloaded sessions. */
+    suspend fun save(e: RecordedEvent) {
         try {
             val id = dao.insert(e.toEntity())
             val clip = e.clip ?: return

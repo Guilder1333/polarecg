@@ -1001,6 +1001,9 @@ labels. The PC is out of scope (ADB, as today). Design decisions:
   *Done when:* two phones label the same beat, sync, and both show the same current label (unmarked if they conflicted).
 - [ ] **P8.5 [AI]** Rebuild beats and summaries from downloaded raw files on the phone (the `:core-dsp` pipeline over the files).
   *Done when:* the second phone shows the same beat counts for a downloaded night as the first.
+  *Built 2026-12-03, NOT tried on a phone yet:* `dsp/live/SessionRebuild.kt` (files read one at a time through the live pipeline),
+  `app/.../sync/Rebuild.kt` (runs after a complete sync for sessions with new files or without minute rows). Counts can differ a
+  little from the recording phone, which ran live (restarts, clock seed).
 
 ---
 

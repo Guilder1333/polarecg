@@ -15,6 +15,8 @@
     <!-- Foreground service that keeps the ECG stream alive overnight (task P1.4). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- Foreground service that finishes a Drive sync with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Survive Doze / battery optimisation during long recordings. -->
@@ -72,6 +74,12 @@
             android:name=".service.AcquisitionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- One manual Drive sync and the rebuild after it. -->
+        <service
+            android:name=".sync.SyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Lets us hand a session zip to the share sheet without making files world-readable. -->
         <provider
