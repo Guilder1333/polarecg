@@ -21,13 +21,13 @@ class EcgStripTest {
     @Test
     fun rows() {
         assertEquals(1, stripRowCount(1))
-        assertEquals(1, stripRowCount(30_000))
-        assertEquals(2, stripRowCount(30_001))
-        assertEquals(10, stripRowCount(MAX_STRIP_MS))
+        assertEquals(1, stripRowCount(15_000))
+        assertEquals(2, stripRowCount(15_001))
+        assertEquals(20, stripRowCount(MAX_STRIP_MS))
     }
 
     @Test
     fun fileName() {
-        assertEquals("ecg_strip_20261130T081500Z.png", stripFileName(1_796_026_500_000L))
+        assertEquals("ecg_strip_20261130T081500Z_60s.png", stripFileName(1_796_026_500_000L, 60_000L))
     }
 }

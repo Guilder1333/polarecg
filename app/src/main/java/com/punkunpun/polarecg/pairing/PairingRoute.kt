@@ -24,9 +24,11 @@ fun PairingRoute(app: PolarApp, onOpenConnection: () -> Unit, onOpenDiagnostics:
         onOpenReplay = onOpenReplay,
         onOpenBike = onOpenBike,
         annotationPanel = {
-            // recording (start/stop, state, raw switch, export) and the action/event buttons
+            // recording (start/stop, state, raw switch), the Drive sync button and the action/event buttons
             val deviceId = app.deviceStore.deviceId
             if (deviceId != null) ConnectionTestPanel(app, deviceId)
+            // Manual Drive sync (plan Phase 8): outside the strap panel, so a phone without a strap (the second phone) has it too.
+            com.punkunpun.polarecg.sync.SyncPanel(app)
             AnnotationBar(app, onAnnotate)
         },
         modifier = modifier,

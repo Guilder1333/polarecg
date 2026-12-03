@@ -236,4 +236,10 @@
     <string name="raw_toggle">Record raw data (developer)</string>
     <string name="raw_export">Export last session</string>
     <string name="raw_export_none">No recorded session yet.</string>
+    <string name="sync_button">Sync with Google Drive</string>
+    <string name="sync_signing_in">Signing in to Google...</string>
+    <string name="sync_cancelled">Sign-in was cancelled.</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_done">Sync done: %1$d uploaded, %2$d downloaded, %3$d left for later (session still open).</string>
+    <string name="sync_mismatch">%1$d file(s) differ between the phone and Drive and were left alone, e.g. %2$s.</string>
 </resources>
