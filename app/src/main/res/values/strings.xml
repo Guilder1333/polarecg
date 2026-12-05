@@ -242,5 +242,6 @@
     <string name="sync_failed">Sync failed: %1$s</string>
     <string name="sync_done">Sync done: %1$d uploaded, %2$d downloaded, %3$d left for later (session still open).</string>
     <string name="sync_rebuilt">Beats and summaries built for %1$d session(s).</string>
+    <string name="sync_labels">Labels: %1$d received, %2$d beat(s) unmarked because the phones disagreed.</string>
     <string name="sync_mismatch">%1$d file(s) differ between the phone and Drive and were left alone, e.g. %2$s.</string>
 </resources>

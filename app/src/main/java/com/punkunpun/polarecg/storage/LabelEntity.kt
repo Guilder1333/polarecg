@@ -1,5 +1,6 @@
 package com.punkunpun.polarecg.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -24,6 +25,10 @@ data class LabelEntity(
     val label: String,
     val note: String,
     val createdAtUtcMs: Long,
+    /** The phone that wrote the row: "" = this one, else the other phone's id (a row imported by the Drive sync). */
+    @ColumnInfo(defaultValue = "''") val deviceId: String = "",
+    /** Newest [createdAtUtcMs] of imported rows when this row was written (see `LabelMerge.kt`). Set by [LabelDao]. */
+    @ColumnInfo(defaultValue = "0") val knownMs: Long = 0,
 )
 
 fun LabelEntity.toRecord() = LabelRecord(beatUtcMs, label, note, createdAtUtcMs)

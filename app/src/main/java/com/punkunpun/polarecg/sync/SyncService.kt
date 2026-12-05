@@ -72,8 +72,11 @@ class SyncService : Service() {
                 val r = runDriveSync(app.sessionsDir, token, rebuildState::markPending, progress)
                 // only after a complete sync, so that a half-downloaded session is not built
                 val rebuilt = rebuildMissing(app, rebuildState, progress)
+                // last, so that labels can be matched to the beats just built
+                val labels = syncLabels(app, token, progress)
                 val text = getString(R.string.sync_done, r.uploaded, r.downloaded, r.skippedLive) +
                     "\n" + getString(R.string.sync_rebuilt, rebuilt) +
+                    "\n" + getString(R.string.sync_labels, labels.imported, labels.unmarked) +
                     (if (r.mismatches.isEmpty()) "" else "\n" + getString(R.string.sync_mismatch, r.mismatches.size, r.mismatches.first().file))
                 _state.value = SyncState(text = text, failed = r.mismatches.isNotEmpty())
             } catch (e: CancellationException) {

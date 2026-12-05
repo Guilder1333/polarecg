@@ -57,3 +57,15 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         MIGRATION_3_4_SQL.forEach { db.execSQL(it) }
     }
 }
+
+/** Version 5 adds `deviceId` and `knownMs` to `label` (P8.4b). Existing rows become this phone's ("") and knew nothing (0). */
+internal val MIGRATION_4_5_SQL = listOf(
+    "ALTER TABLE `label` ADD COLUMN `deviceId` TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE `label` ADD COLUMN `knownMs` INTEGER NOT NULL DEFAULT 0",
+)
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        MIGRATION_4_5_SQL.forEach { db.execSQL(it) }
+    }
+}

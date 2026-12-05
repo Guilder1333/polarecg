@@ -92,6 +92,10 @@ class DriveClient(private val token: String) {
         return result
     }
 
+    /** The files (not folders) directly in [folderId], by name: the label logs live in the root folder. */
+    fun listFiles(folderId: String): Map<String, RemoteFile> = children(folderId).filter { it.optString("mimeType") != FOLDER_TYPE }
+        .associate { it.getString("name") to RemoteFile(it.getString("id"), it.optString("size", "0").toLong()) }
+
     fun createSessionFolder(rootId: String, name: String): String = createFolder(name, rootId)
 
     /** Uploads [file] into the folder [parentId] under its own name. [onBytes] is called with the number of bytes sent since the last call. */

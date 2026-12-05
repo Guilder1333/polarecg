@@ -3,6 +3,7 @@ package com.punkunpun.polarecg
 import com.punkunpun.polarecg.storage.MIGRATION_1_2_SQL
 import com.punkunpun.polarecg.storage.MIGRATION_2_3_SQL
 import com.punkunpun.polarecg.storage.MIGRATION_3_4_SQL
+import com.punkunpun.polarecg.storage.MIGRATION_4_5_SQL
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,6 +32,15 @@ class MigrationsTest {
             return List(indices.length()) { indices.getJSONObject(it).getString("createSql").replace("\${TABLE_NAME}", table) }
         }
         error("no table $table in $file")
+    }
+
+    @Test
+    fun theVersion5ColumnsAreTheOnesRoomExpects() {
+        val create = roomSql(5, "label")
+        for (statement in MIGRATION_4_5_SQL) {
+            val column = statement.substringAfter("ADD COLUMN ")
+            assert(column in create) { "$column not in $create" }
+        }
     }
 
     @Test

@@ -999,6 +999,9 @@ labels. The PC is out of scope (ADB, as today). Design decisions:
   a stored device id and the "imported up to" watermark (written into `knownMs` of every new label row), label log export/import as a
   file on Drive (one file per phone, rows only appended), the sync message "N beats had conflicting labels and were unmarked".
   *Done when:* two phones label the same beat, sync, and both show the same current label (unmarked if they conflicted).
+  *Built 2026-12-03, NOT tried on phones yet:* `app/.../sync/LabelSync.kt`. Own rows keep `deviceId` "" in the table (no stored
+  watermark: `knownMs` = newest imported row). Each sync with new own rows uploads a new file `labels_<phone>_<lastRowId>.json`
+  (nothing on Drive is overwritten). Imported labels snap to the local beat within 100 ms. Labels run after the rebuild.
 - [ ] **P8.5 [AI]** Rebuild beats and summaries from downloaded raw files on the phone (the `:core-dsp` pipeline over the files).
   *Done when:* the second phone shows the same beat counts for a downloaded night as the first.
   *Built 2026-12-03, NOT tried on a phone yet:* `dsp/live/SessionRebuild.kt` (files read one at a time through the live pipeline),
