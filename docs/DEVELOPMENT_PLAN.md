@@ -1002,6 +1002,17 @@ labels. The PC is out of scope (ADB, as today). Design decisions:
   *Built 2026-12-03, NOT tried on phones yet:* `app/.../sync/LabelSync.kt`. Own rows keep `deviceId` "" in the table (no stored
   watermark: `knownMs` = newest imported row). Each sync with new own rows uploads a new file `labels_<phone>_<lastRowId>.json`
   (nothing on Drive is overwritten). Imported labels snap to the local beat within 100 ms. Labels run after the rebuild.
+  *Tried 2026-12 on both phones:* labels reached the second device (94,042 rows, every current label on a beat). **Still to test:**
+  a label made on the second device arriving on the first, and a conflicting pair ending up unmarked on both.
+- [ ] **P8.6 [AI]** Rebuilt beats must be classed like the live ones. Found on the owner's two devices: day totals agree (within
+  25 beats, 21 Nov - 3 Dec), but some beats the tablet (rebuilt) calls S or V have another class on the phone (live), so they were
+  never in its review lists and show up unlabelled: about 130 S, 45 confident V, 140 questionable V on the shared dates. (Many more
+  unlabelled S/V are the same class and unlabelled on both; dates before 5 Nov exist only as rebuilt beats on the tablet.) Many
+  beat times also differ by a few to ~65 ms. Cause unknown; guess: app restarts / clock seed / template history in the live run
+  against one pass in the rebuild. First step: replay one affected session on the PC and find where the two diverge. Fallback
+  (changes the "only recordings and labels are synced" decision, ask the owner): sync the beat results.
+  *Done when:* a rebuilt night has the same beat classes as on the recording phone, or the remaining differences are explained.
+  Side note, to look at separately: both databases hold about 3,100 beats less than 200 ms after the previous one.
 - [ ] **P8.5 [AI]** Rebuild beats and summaries from downloaded raw files on the phone (the `:core-dsp` pipeline over the files).
   *Done when:* the second phone shows the same beat counts for a downloaded night as the first.
   *Built 2026-12-03, NOT tried on a phone yet:* `dsp/live/SessionRebuild.kt` (files read one at a time through the live pipeline),
