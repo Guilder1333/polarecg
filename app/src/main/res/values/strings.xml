@@ -142,6 +142,8 @@
     <string name="sum_hrv">HRV: median RMSSD %1$s ms, SDNN %2$s ms (%3$d windows of 5 min)</string>
     <string name="sum_coverage">Recorded: %1$s %% of the period</string>
     <string name="sum_chart_burden">S (blue) and V (red) burden per hour, %%</string>
+    <string name="sum_expert">Expert mode (per-minute lines)</string>
+    <string name="sum_chart_burden_min">S (blue) and V (red) burden per minute, %%</string>
     <string name="sum_chart_hr">Heart rate per hour, bpm</string>
     <string name="sum_hr_legend">Bar: lowest to highest minute average of the hour. Line: slowest to fastest single interval. Tick: mean.</string>
     <string name="sum_chart_rmssd">RMSSD per hour, ms</string>

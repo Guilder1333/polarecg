@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -153,6 +154,8 @@ fun SummaryScreen(app: PolarApp, onBack: () -> Unit, modifier: Modifier = Modifi
     var daysWithData by remember { mutableStateOf<Set<LocalDate>>(emptySet()) }
     var summary by remember { mutableStateOf<RangeSummary?>(null) }
     var fullChart by rememberSaveable { mutableStateOf<ChartKind?>(null) }
+    // expert mode: the S/V burden is drawn as lines, one point per minute, instead of bars per hour
+    var expert by rememberSaveable { mutableStateOf(false) }
     val dao = app.database.summaryDao()
     // A new row in the table (every minute while recording) makes the numbers load again.
     val rows by dao.observeMinuteCount().collectAsState(initial = 0)
@@ -169,7 +172,7 @@ fun SummaryScreen(app: PolarApp, onBack: () -> Unit, modifier: Modifier = Modifi
     val openChart = fullChart
     val shown = summary
     if (openChart != null && shown != null) {
-        FullScreenChart(app, openChart, shown, onClose = { fullChart = null })
+        FullScreenChart(app, openChart, shown, expert, onExpert = { expert = it }, onClose = { fullChart = null })
         return
     }
     Column(
@@ -196,6 +199,10 @@ fun SummaryScreen(app: PolarApp, onBack: () -> Unit, modifier: Modifier = Modifi
             onPick = { pickedDay = it.toEpochDay(); pickingDay = false },
             onDismiss = { pickingDay = false },
         )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = expert, onCheckedChange = { expert = it })
+            Text(stringResource(R.string.sum_expert))
+        }
         val s = summary
         if (s == null || s.beats == 0) {
             Text(stringResource(R.string.sum_empty))
@@ -212,7 +219,14 @@ fun SummaryScreen(app: PolarApp, onBack: () -> Unit, modifier: Modifier = Modifi
                 // a tap on the title or the chart opens it on the full screen
                 Column(modifier = Modifier.clickable { fullChart = kind }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(kind.title), style = MaterialTheme.typography.titleSmall)
-                    SummaryChart(kind, s.hours)
+                    if (expert && kind == ChartKind.BURDEN) {
+                        // per-minute rows on a minute axis that covers the recorded stretch
+                        val minutes = remember(s) { bucketsOf(s.minuteRows, emptyList(), MINUTE_MS) }
+                        val axis = minutes.firstOrNull()?.let { ChartAxis(it.startUtcMs, minutes.last().startUtcMs + MINUTE_MS, MINUTE_MS) }
+                        SummaryChart(kind, minutes, axis, expert = true)
+                    } else {
+                        SummaryChart(kind, s.hours)
+                    }
                 }
             }
             Text(stringResource(R.string.sum_chart_tap), style = MaterialTheme.typography.bodySmall)
@@ -263,9 +277,9 @@ private enum class ChartKind(val title: Int) {
 }
 
 @Composable
-private fun SummaryChart(kind: ChartKind, hours: List<HourBucket>, axis: ChartAxis? = null, canvas: Modifier? = null) {
+private fun SummaryChart(kind: ChartKind, hours: List<HourBucket>, axis: ChartAxis? = null, canvas: Modifier? = null, expert: Boolean = false) {
     when (kind) {
-        ChartKind.BURDEN -> HourBars(hours, { it.sPercent }, { it.vPercent }, axis = axis, canvas = canvas)
+        ChartKind.BURDEN -> if (expert) BurdenLines(hours, axis, canvas) else HourBars(hours, { it.sPercent }, { it.vPercent }, axis = axis, canvas = canvas)
         ChartKind.HR -> HrBars(hours, axis, canvas)
         ChartKind.RMSSD -> HourBars(hours, { it.rmssdMs }, { null }, singleColor = MaterialTheme.colorScheme.tertiary, axis = axis, canvas = canvas)
     }
@@ -274,6 +288,7 @@ private fun SummaryChart(kind: ChartKind, hours: List<HourBucket>, axis: ChartAx
 /** The time axis of a zoomed chart: the visible stretch [startMs, endMs) and the width of one bar. */
 internal class ChartAxis(val startMs: Long, val endMs: Long, val stepMs: Long)
 
+private const val MINUTE_MS = 60_000L
 private val STEPS_MS = listOf(5, 10, 15, 30, 60).map { it * 60_000L }
 private const val MAX_BARS = 30
 private val LABEL_MINUTES = listOf(5, 10, 15, 30, 60, 120, 180, 360, 720)
@@ -308,7 +323,7 @@ internal fun zoomed(start: Long, duration: Long, total: LongRange, scale: Float,
  * minute rows ([bucketsOf]).
  */
 @Composable
-private fun FullScreenChart(app: PolarApp, kind: ChartKind, summary: RangeSummary, onClose: () -> Unit) {
+private fun FullScreenChart(app: PolarApp, kind: ChartKind, summary: RangeSummary, expert: Boolean, onExpert: (Boolean) -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val activity = LocalContext.current as? android.app.Activity
     DisposableEffect(activity) {
@@ -324,7 +339,8 @@ private fun FullScreenChart(app: PolarApp, kind: ChartKind, summary: RangeSummar
     val whole = total.last - total.first
     val duration = (viewDuration ?: whole).coerceIn(1L, maxOf(whole, 1L))
     val start = if (viewDuration == null) total.first else viewStart.coerceIn(total.first, maxOf(total.first, total.last - duration))
-    val step = stepFor(duration)
+    val lines = expert && kind == ChartKind.BURDEN // expert burden: one point per minute whatever the zoom
+    val step = if (lines) MINUTE_MS else stepFor(duration)
     val axis = ChartAxis(start, start + duration, step)
     val buckets = remember(summary, step) { bucketsOf(summary.minuteRows, summary.hrvPoints, step) }
     val visible = buckets.filter { it.startUtcMs + step > axis.startMs && it.startUtcMs < axis.endMs }
@@ -345,9 +361,13 @@ private fun FullScreenChart(app: PolarApp, kind: ChartKind, summary: RangeSummar
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(kind.title) + "  ·  " + stringResource(R.string.sum_step, (step / 60_000L).toInt()),
+                if (lines) stringResource(R.string.sum_chart_burden_min) else stringResource(kind.title) + "  ·  " + stringResource(R.string.sum_step, (step / 60_000L).toInt()),
                 style = MaterialTheme.typography.titleSmall,
             )
+            if (kind == ChartKind.BURDEN) Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = expert, onCheckedChange = onExpert)
+                Text(stringResource(R.string.sum_expert))
+            }
             TextButton(onClick = onClose) { Text(stringResource(R.string.sum_close)) }
         }
         val gestures = Modifier.fillMaxWidth().weight(1f)
@@ -365,7 +385,7 @@ private fun FullScreenChart(app: PolarApp, kind: ChartKind, summary: RangeSummar
                     viewDuration = if (nd >= w) null else nd
                 }
             }
-        SummaryChart(kind, visible, axis, gestures)
+        SummaryChart(kind, visible, axis, gestures, expert = lines)
         marks?.let { MarkRows(axis, it, icon = { k, n -> app.annotations.types.iconOf(k, n) }, onTap = { dir, id -> editing = dir to id }) }
     }
 }
@@ -504,6 +524,34 @@ private fun HourBars(
             val b = second(h) ?: 0.0
             drawRect(firstColor, topLeft = Offset(x, y(a)), size = Size(slot * 0.8f, y(0.0) - y(a)))
             drawRect(secondColor, topLeft = Offset(x, y(a + b)), size = Size(slot * 0.8f, y(a) - y(a + b)))
+        }
+    }
+}
+
+/**
+ * Expert mode of the burden chart: S and V as two lines with a point per minute ([hours] holds minute buckets, [axis] a one-minute
+ * step). A minute with no judged beats, or a missing minute, breaks the line instead of joining its neighbours.
+ */
+@Composable
+private fun BurdenLines(minutes: List<HourBucket>, axis: ChartAxis?, canvas: Modifier?) {
+    val sColor = MaterialTheme.colorScheme.primary
+    val vColor = MaterialTheme.colorScheme.error
+    val maxValue = (minutes.maxOfOrNull { maxOf(it.sPercent ?: 0.0, it.vPercent ?: 0.0) } ?: 0.0).coerceAtLeast(1.0)
+    HourChart(minutes, 0.0, maxValue, 120.dp, axis, canvas) { left, slot, y, first0 ->
+        val width = 1.5.dp.toPx()
+        for ((color, value) in listOf<Pair<Color, (HourBucket) -> Double?>>(sColor to { it.sPercent }, vColor to { it.vPercent })) {
+            var prev: Offset? = null
+            var prevMs = 0L
+            for (m in minutes) {
+                val v = value(m)
+                if (v == null) { prev = null; continue }
+                val p = Offset(left + (m.startUtcMs - first0).toFloat() / MINUTE_MS * slot + slot / 2f, y(v))
+                val before = prev
+                if (before != null && m.startUtcMs - prevMs == MINUTE_MS) drawLine(color, before, p, strokeWidth = width)
+                else drawCircle(color, radius = width, center = p) // a lone minute still shows as a dot
+                prev = p
+                prevMs = m.startUtcMs
+            }
         }
     }
 }
