@@ -81,8 +81,12 @@ const val ACCEPTED_NOTE = "accepted"
  * note [ACCEPTED_NOTE]: the owner marks only what is off, so "not marked" means "as expected". The rows follow the PC tool's
  * rules, so `analyze --labels` counts a confirmed beat like a hand label that agrees with the automatic class.
  *
- * Left alone: a beat that already has a label (also "?"), a staged mark equal to the current one (nothing changed), a staged
- * undo of a beat that has no label, a staged label that is not valid, and a beat whose class is not N, S, V or Q.
+ * A staged label equal to the current one is saved again: the owner tapped it, so it is a fresh decision (the review tool,
+ * `analysis/review_night.py`, counts only rows written after its queue was built, and would otherwise wait forever for a beat
+ * that had an older label). For the same reason the [opened] beat (the one the strip was opened on) always gets a row when it
+ * is not tapped: its current label again (note [ACCEPTED_NOTE]) if it has one, otherwise the confirmation above; Accept is a
+ * decision on that beat. Left alone: any other beat that already has a label (also "?") and was not tapped, a staged undo of
+ * a beat that has no label, a staged label that is not valid, and a beat whose class is not N, S, V or Q.
  * [current] is the newest row of each beat, as in [currentLabelRows].
  */
 fun labelsToSave(
@@ -92,13 +96,17 @@ fun labelsToSave(
     nowMs: Long,
     /** If given, only these beats are confirmed automatically (staged marks are saved whatever this says); null = every beat of [beats]. */
     confirm: Set<Long>? = null,
+    /** The beat the strip was opened on; null = none. */
+    opened: Long? = null,
 ): List<LabelRecord> {
     val rows = ArrayList<LabelRecord>()
     for (b in beats) {
         val now = current[b.utcMs]?.label ?: ""
         val mark = staged[b.utcMs]
         if (mark != null) {
-            if (OwnerLabel.isValid(mark) && mark != now) rows += LabelRecord(b.utcMs, mark, "", nowMs)
+            if (OwnerLabel.isValid(mark) && (mark.isNotEmpty() || now.isNotEmpty())) rows += LabelRecord(b.utcMs, mark, "", nowMs)
+        } else if (b.utcMs == opened && now.isNotEmpty()) {
+            rows += LabelRecord(b.utcMs, now, ACCEPTED_NOTE, nowMs)
         } else if (now.isEmpty() && b.cls in OwnerLabel.CLASSES && (confirm == null || b.utcMs in confirm)) {
             rows += LabelRecord(b.utcMs, b.cls, ACCEPTED_NOTE, nowMs)
         }

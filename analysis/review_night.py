@@ -456,9 +456,12 @@ def cmd_build(args) -> int:
     return 0
 
 
-def decisions_for(args, folder: Path) -> dict[int, str]:
+def decisions_for(args, folder: Path, older: dict[int, str] | None = None) -> dict[int, str]:
+    """The owner's decisions since the first build; ``older`` (if given) is filled with the labels from before it."""
     meta = json.loads((folder / "review.json").read_text(encoding="utf-8"))
     rows = pull_phone_labels(folder / "phone")
+    if older is not None:
+        older.update(latest_decisions([r for r in rows if r[2] < meta["builtAtUtcMs"]], 0))
     return latest_decisions(rows, meta["builtAtUtcMs"])
 
 
@@ -477,7 +480,8 @@ def cmd_next(args) -> int:
     folder = folder_of(args.session)
     queue = read_csv(folder / "queue.csv")
     checks = load_checks(folder)
-    decided = decisions_for(args, folder)
+    older: dict[int, str] = {}
+    decided = decisions_for(args, folder, older)
     offset = jst_offset(args.session)
     skipped = read_skipped(folder)
     if args.skip:
@@ -496,6 +500,9 @@ def cmd_next(args) -> int:
     k = in_group.index(q) + 1
     print(f"[{done + 1}/{len(queue)}]  group \"{q['group']}\" ({k} of {len(in_group)})")
     print(describe(checks[int(q["utcMs"])], offset))
+    if int(q["utcMs"]) in older:
+        print(f"\n  note: this beat has an older label ({older[int(q['utcMs'])]}, from before the review), which does not count.\n"
+              f"  Accept saves it again as your decision (or tap another label); needs the app build of 2026-12-03 12:30 or later.")
     near = nearest_decision(int(q["utcMs"]), decided)
     if near:
         print(f"\n  note: you marked a beat {near[0] / 1000:+.2f} s from this one ({near[1]}), not this beat itself.\n"
